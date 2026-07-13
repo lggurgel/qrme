@@ -23,6 +23,13 @@ RUN uv sync --frozen
 
 COPY . .
 
+# Bake static assets into the image — Railway's pre-deploy command runs in an
+# ephemeral container, so collectstatic output there would be discarded.
+# Settings import requires these two vars to exist; collectstatic connects to
+# neither the database nor Redis.
+RUN SECRET_KEY=build-placeholder DATABASE_URL=sqlite:///build-placeholder \
+    python manage.py collectstatic --noinput
+
 RUN useradd --create-home --uid 1000 app \
     && chown -R app:app /app
 
