@@ -34,9 +34,8 @@ class JobCreateView(APIView):
             file_type=file_type,
             page_count=page_count,
             expires_at=timezone.now() + timedelta(seconds=settings.RESULT_TTL_SECONDS),
+            upload_data=data,
         )
-        job.upload_path.parent.mkdir(parents=True, exist_ok=True)
-        job.upload_path.write_bytes(data)
         process_upload.delay(str(job.id))
         return Response(
             {"job_id": str(job.id), "status": job.status, "poll_url": f"/api/jobs/{job.id}/"},

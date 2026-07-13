@@ -12,7 +12,9 @@ env = environ.Env(
     MAX_PDF_PAGES=(int, 10),
     RESULT_TTL_SECONDS=(int, 3600),
     UPLOAD_RATE_PER_MIN=(int, 10),
-    UPLOAD_DIR=(str, "/uploads"),
+    WORKER_CONCURRENCY=(int, 4),
+    SECURE_SSL_REDIRECT=(bool, False),
+    SECURE_HSTS_SECONDS=(int, 0),
 )
 
 SECRET_KEY = env("SECRET_KEY")
@@ -28,8 +30,13 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # Rejects oversized requests by Content-Length before the body is read —
+    # the edge cap nginx provides locally, for deploys with no proxy of our own.
+    "jobs.middleware.MaxBodySizeMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.middleware.common.CommonMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -64,6 +71,21 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
+STATIC_ROOT = BASE_DIR / "staticfiles"
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    # Compressed but manifest-less: no collectstatic dependency in dev/tests.
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+}
+WHITENOISE_USE_FINDERS = DEBUG  # serve straight from static/ in dev
+
+# Behind a TLS-terminating proxy (Railway, nginx) trust X-Forwarded-Proto.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SECURE_SSL_REDIRECT = env("SECURE_SSL_REDIRECT")
+SECURE_REDIRECT_EXEMPT = [r"^healthz$"]  # platform healthchecks arrive over plain http
+SECURE_HSTS_SECONDS = env("SECURE_HSTS_SECONDS")
+SECURE_REFERRER_POLICY = "same-origin"
+X_FRAME_OPTIONS = "DENY"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -84,10 +106,11 @@ REST_FRAMEWORK = {
 MAX_UPLOAD_MB = env("MAX_UPLOAD_MB")
 MAX_PDF_PAGES = env("MAX_PDF_PAGES")
 RESULT_TTL_SECONDS = env("RESULT_TTL_SECONDS")
-UPLOAD_DIR = env("UPLOAD_DIR")
 
 # Celery
 CELERY_BROKER_URL = f"{REDIS_URL}/0"
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+CELERY_WORKER_CONCURRENCY = env("WORKER_CONCURRENCY")
 CELERY_TASK_IGNORE_RESULT = True  # job state lives in Postgres, not the result backend
 CELERY_TASK_ACKS_LATE = True
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1

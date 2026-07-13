@@ -1,12 +1,13 @@
 # ${MAX_UPLOAD_MB} is substituted from the environment at container start,
 # keeping the edge body limit in sync with Django's serializer check.
-upstream django {
-    server web:8000;
-}
-
 server {
     listen 80;
     server_name _;
+
+    # Re-resolve the web container via Docker's DNS so nginx survives
+    # `docker compose up` recreating it with a new IP.
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $django_upstream http://web:8000;
 
     client_max_body_size ${MAX_UPLOAD_MB}m;
 
@@ -21,7 +22,7 @@ server {
     }
 
     location / {
-        proxy_pass http://django;
+        proxy_pass $django_upstream;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;

@@ -38,6 +38,17 @@ def test_404_is_clean():
     assert_no_leaks(response)
 
 
+def test_huge_content_length_rejected_before_body_is_read(rf, settings):
+    from jobs.middleware import MaxBodySizeMiddleware
+
+    middleware = MaxBodySizeMiddleware(lambda request: pytest.fail("body should not be read"))
+    request = rf.post("/api/jobs/")
+    request.META["CONTENT_LENGTH"] = str(1024 * 1024 * 1024)  # 1 GB
+    response = middleware(request)
+    assert response.status_code == 413
+    assert_no_leaks(response)
+
+
 def test_unhandled_exception_returns_safe_500(monkeypatch, single_qr_png):
     import jobs.views
 

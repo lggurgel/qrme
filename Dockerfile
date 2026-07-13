@@ -24,10 +24,10 @@ RUN uv sync --frozen
 COPY . .
 
 RUN useradd --create-home --uid 1000 app \
-    && mkdir -p /uploads \
-    && chown -R app:app /app /uploads
+    && chown -R app:app /app
 
 USER app
 
 EXPOSE 8000
-CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "4"]
+# Shell form so $PORT (injected by Railway and similar platforms) expands.
+CMD gunicorn config.wsgi:application --bind 0.0.0.0:${PORT:-8000} --workers ${WEB_CONCURRENCY:-2}

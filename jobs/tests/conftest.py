@@ -97,11 +97,6 @@ def password_pdf() -> bytes:
 
 
 @pytest.fixture(autouse=True)
-def _upload_dir(settings, tmp_path):
-    settings.UPLOAD_DIR = str(tmp_path / "uploads")
-
-
-@pytest.fixture(autouse=True)
 def _stats_redis(settings):
     """Point counters/presence at a scratch Redis DB and wipe it afterwards."""
     from jobs import stats
