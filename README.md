@@ -1,0 +1,113 @@
+# qrme — o código Pix do seu boleto
+
+Upload a bill (PDF or photo), get back the copy-pasteable **Pix "copia e cola"** code. No signup, no camera gymnastics, and the file is deleted from the server right after decoding.
+
+**Why this exists:** when the boleto arrives as a PDF *on your phone*, you can't point your phone's camera at its own screen to scan the Pix QR code. qrme decodes it server-side and hands you the string to paste straight into your bank app.
+
+## Quickstart
+
+Requirements: Docker + Docker Compose.
+
+```sh
+git clone <this-repo> && cd qrme
+make up
+open http://localhost:8080
+```
+
+`make up` copies `.env.example` to `.env` on first run, builds the image, applies migrations, and starts everything.
+
+## Architecture
+
+```
+┌─────────────┐     1. POST /api/jobs (file)      ┌──────────────────┐
+│   Browser    │ ───────────────────────────────▶ │  Django + DRF     │
+│ (mobile-first│                                    │  (gunicorn)       │
+│  retro UI)   │ ◀─────────────────────────────── │                   │
+└─────────────┘   2. 202 {job_id, poll_url}         └────────┬──────────┘
+      │                                                       │ 3. validate,
+      │ 4. GET /api/jobs/{id}  (poll with backoff)             │    store file,
+      ▼                                                       ▼    enqueue
+┌─────────────┐                                     ┌──────────────────┐
+│  Redis       │◀──── broker · cache · counters ───│  Celery workers   │
+└─────────────┘                                     │  pdf→img→QR scan  │
+      ▲                                             └────────┬──────────┘
+      │ periodic flush of counters                            │ 5. write result,
+      └────────────────────────────────────────────▶┌────────▼──────────┐
+                                                       │   Postgres 16    │
+                                                       └──────────────────┘
+```
+
+nginx fronts everything: TLS termination point, static files, and the upload body-size limit at the edge. Decoding is two-stage for reliability — [pyzbar](https://github.com/NaturalHistoryMuseum/pyzbar) first (fast, multi-code), OpenCV's `QRCodeDetector` as fallback on pages where zbar finds nothing (catches low-contrast/skewed codes). PDFs are rasterized at ~200 DPI with PyMuPDF.
+
+## API
+
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/api/jobs/` | Upload a file (`multipart/form-data`, field `file`); returns `202` with `job_id` and `poll_url` |
+| `GET` | `/api/jobs/{id}/` | Poll status: `pending` / `processing` / `done` / `error` |
+| `GET` | `/api/stats/` | Public counters: files processed, QR codes found, people online |
+| `POST` | `/api/presence/` | Anonymous presence heartbeat (`{"session_id": "<random>"}`) |
+| `GET` | `/healthz` | Liveness check (DB + Redis) |
+
+```jsonc
+// GET /api/jobs/{id}/ when done
+{
+  "status": "done",
+  "results": [{ "page": 1, "payload": "00020126580014br.gov.bcb.pix..." }]
+}
+```
+
+## Configuration
+
+All via environment (`.env`):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SECRET_KEY` | — | Django secret key |
+| `DEBUG` | `false` | Never `true` in production |
+| `ALLOWED_HOSTS` | `localhost,127.0.0.1` | Comma-separated |
+| `DATABASE_URL` | — | e.g. `postgres://qrme:qrme@db:5432/qrme` |
+| `REDIS_URL` | `redis://redis:6379` | DB 0 = broker, 1 = cache, 2 = counters |
+| `MAX_UPLOAD_MB` | `15` | Enforced at nginx **and** in the API |
+| `MAX_PDF_PAGES` | `10` | PDFs with more pages are rejected |
+| `RESULT_TTL_SECONDS` | `3600` | How long results stay queryable |
+| `UPLOAD_RATE_PER_MIN` | `10` | Per-IP upload throttle |
+| `WORKER_CONCURRENCY` | `4` | Celery prefork pool size |
+
+## Development
+
+```sh
+make up      # build + start everything
+make test    # pytest inside the container
+make lint    # ruff check + format check
+make format  # apply formatting/fixes
+make logs    # tail all services       (worker-logs for just celery)
+make shell   # django shell
+make flower  # celery monitoring UI on :5555
+make clean   # stop and wipe volumes
+```
+
+Tests generate all QR/PDF fixtures synthetically (no real bank data in the repo) and cover the decode pipeline, upload validation edge cases, task behavior, and a security regression suite asserting error responses never leak paths or stack traces.
+
+## Security & privacy notes
+
+- Files are validated by **content sniffing** (magic bytes), never by extension; encrypted PDFs, page-count bombs, and decompression-bomb images are rejected before decoding.
+- Decoding runs in Celery workers, not the web process — a hostile file can at worst crash a worker, which is restarted.
+- The uploaded file is **deleted immediately** after processing (success or failure). Decoded payloads (which contain the payee's tax ID and amount) are purged hourly after `RESULT_TTL_SECONDS`.
+- Only aggregate daily counters are kept long-term. Presence uses a random in-memory session ID — no cookies, no persistent identifiers.
+- Error responses come from a fixed vocabulary of friendly pt-BR strings; exception detail goes to server logs only.
+
+## Contributing
+
+PRs welcome. Style is enforced by ruff (`make lint`); please add tests for behavior changes.
+
+## License
+
+[MIT](LICENSE)
+
+## Roadmap
+
+- WebSocket/SSE status push (replace polling)
+- Batch upload (multiple boletos at once)
+- Browser extension
+- Prebuilt Docker image on Docker Hub

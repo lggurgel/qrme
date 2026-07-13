@@ -1,0 +1,50 @@
+{% load static %}<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>qrme — código Pix do seu boleto</title>
+  <meta name="description" content="Envie um boleto em PDF ou imagem e receba o código Pix copia-e-cola. Sem cadastro, o arquivo é apagado após a leitura.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23060806'/%3E%3Cpath fill='%2339ff7a' d='M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h2v2H9zM12 9h2v2h-2zM9 12h2v2H9zM12 12h2v2h-2z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{% static 'css/main.css' %}">
+</head>
+<body>
+  <div class="crt-overlay" aria-hidden="true"></div>
+  <main class="shell">
+    <header class="masthead">
+      <h1 class="logo">qr<span class="accent">//</span>me</h1>
+      <p class="tagline">&gt; cole o boleto, copie o código pix<span class="cursor" aria-hidden="true"></span></p>
+    </header>
+
+    <section class="workbench">
+      <div id="dropzone" class="dropzone" tabindex="0" role="button"
+           aria-label="Enviar boleto em PDF ou imagem">
+        <span class="corner tl" aria-hidden="true"></span>
+        <span class="corner tr" aria-hidden="true"></span>
+        <span class="corner bl" aria-hidden="true"></span>
+        <span class="corner br" aria-hidden="true"></span>
+        <div class="dz-body">
+          <div class="dz-glyph" aria-hidden="true">▦</div>
+          <p class="dz-title">arraste o boleto aqui</p>
+          <p class="dz-alt">ou <label class="dz-browse" for="file-input">escolha um arquivo</label></p>
+          <p class="dz-hint">pdf · jpg · png — máx. 15&nbsp;mb</p>
+        </div>
+        <div class="scanline" hidden></div>
+        <input type="file" id="file-input" accept="application/pdf,image/jpeg,image/png" hidden>
+      </div>
+
+      <div class="output">
+        <p id="status" class="status" hidden></p>
+        <div id="results" class="results" hidden></div>
+      </div>
+    </section>
+
+    <footer class="readout">
+      <pre id="stats-readout" aria-live="polite">&gt; conectando…</pre>
+      <p class="fineprint">seu arquivo é apagado do servidor logo após a leitura ·
+        <a href="https://github.com/" rel="noopener">código aberto</a></p>
+    </footer>
+  </main>
+  <script src="{% static 'js/app.js' %}" defer></script>
+</body>
+</html>

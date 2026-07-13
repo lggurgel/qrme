@@ -1,0 +1,44 @@
+[project]
+name = "qrme"
+version = "0.1.0"
+description = "Pix QR extractor — upload a boleto PDF/image, get the copy-pasteable Pix code back"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = [
+    "django>=5.2,<6.0",
+    "djangorestframework>=3.16",
+    "celery[redis]>=5.5",
+    "psycopg[binary]>=3.2",
+    "django-environ>=0.12",
+    "gunicorn>=23.0",
+    "pymupdf>=1.26",
+    "pillow>=11.0",
+    "pyzbar>=0.1.9",
+    "opencv-python-headless>=4.11",
+    "python-magic>=0.4.27",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-django>=4.11",
+    "ruff>=0.12",
+    "qrcode[pil]>=8.0",
+    "flower>=2.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["jobs/migrations"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+testpaths = ["jobs/tests"]
+python_files = ["test_*.py"]
