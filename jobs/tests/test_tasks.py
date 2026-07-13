@@ -12,16 +12,14 @@ from .conftest import PIX_PAYLOAD
 pytestmark = pytest.mark.django_db
 
 
-def make_job(content: bytes, file_type: str = "image", **overrides) -> Job:
-    job = Job.objects.create(
+def make_job(content: bytes | None, file_type: str = "image", **overrides) -> Job:
+    return Job.objects.create(
         original_name="boleto.png",
         file_type=file_type,
         expires_at=overrides.pop("expires_at", timezone.now() + timedelta(hours=1)),
+        upload_data=content,
         **overrides,
     )
-    job.upload_path.parent.mkdir(parents=True, exist_ok=True)
-    job.upload_path.write_bytes(content)
-    return job
 
 
 def test_process_upload_success(single_qr_png):
@@ -31,7 +29,7 @@ def test_process_upload_success(single_qr_png):
     assert job.status == Job.Status.DONE
     assert job.completed_at is not None
     assert [(r.page_number, r.payload) for r in job.results.all()] == [(1, PIX_PAYLOAD)]
-    assert not job.upload_path.exists(), "uploaded file must be deleted after processing"
+    assert job.upload_data is None, "upload bytes must be cleared after processing"
     deltas = stats.pending_deltas()
     assert deltas["files_processed"] == 1
     assert deltas["qr_codes_found"] == 1
@@ -43,16 +41,12 @@ def test_process_upload_no_qr(no_qr_pdf):
     job.refresh_from_db()
     assert job.status == Job.Status.ERROR
     assert job.error_message == "Não encontramos nenhum QR code no arquivo."
-    assert not job.upload_path.exists()
+    assert job.upload_data is None
     assert stats.pending_deltas()["files_failed"] == 1
 
 
-def test_process_upload_missing_file():
-    job = Job.objects.create(
-        original_name="fantasma.png",
-        file_type="image",
-        expires_at=timezone.now() + timedelta(hours=1),
-    )
+def test_process_upload_missing_upload_data():
+    job = make_job(None)
     process_upload(str(job.id))
     job.refresh_from_db()
     assert job.status == Job.Status.ERROR

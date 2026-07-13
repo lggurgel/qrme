@@ -24,9 +24,10 @@ def process_upload(job_id: str):
         # acks_late can redeliver a finished task after a worker crash.
         return
     Job.objects.filter(pk=job.pk).update(status=Job.Status.PROCESSING)
-    path = job.upload_path
     try:
-        data = path.read_bytes()
+        if not job.upload_data:
+            raise FileNotFoundError(job_id)
+        data = bytes(job.upload_data)
         file_type, page_count = validate_bytes(data)
         found = extract_payloads(data, file_type, settings.MAX_PDF_PAGES)
         if found:
@@ -44,13 +45,14 @@ def process_upload(job_id: str):
     except ApiError as exc:
         _fail(job, exc.code)
     except FileNotFoundError:
-        logger.warning("process_upload: file for job %s missing from disk", job_id)
+        logger.warning("process_upload: upload bytes for job %s already gone", job_id)
         _fail(job, "processing_failed")
     except Exception:
         logger.exception("process_upload: unexpected failure for job %s", job_id)
         _fail(job, "processing_failed")
     finally:
-        path.unlink(missing_ok=True)
+        # The raw file must never outlive processing (spec §6.4).
+        Job.objects.filter(pk=job.pk).update(upload_data=None)
 
 
 def _fail(job: Job, code: str) -> None:

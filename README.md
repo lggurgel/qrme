@@ -37,7 +37,7 @@ open http://localhost:8080
                                                        └──────────────────┘
 ```
 
-nginx fronts everything: TLS termination point, static files, and the upload body-size limit at the edge. Decoding is two-stage for reliability — [pyzbar](https://github.com/NaturalHistoryMuseum/pyzbar) first (fast, multi-code), OpenCV's `QRCodeDetector` as fallback on pages where zbar finds nothing (catches low-contrast/skewed codes). PDFs are rasterized at ~200 DPI with PyMuPDF.
+Locally, nginx fronts everything (static files + upload body-size limit at the edge); in production on Railway the platform proxy terminates TLS, WhiteNoise serves static files, and an app middleware enforces the body cap — see [DEPLOYMENT.md](DEPLOYMENT.md). Uploaded bytes are held in Postgres only between enqueue and decode (no shared filesystem needed) and cleared the moment processing ends. Decoding is two-stage for reliability — [pyzbar](https://github.com/NaturalHistoryMuseum/pyzbar) first (fast, multi-code), OpenCV's `QRCodeDetector` as fallback on pages where zbar finds nothing (catches low-contrast/skewed codes). PDFs are rasterized at ~200 DPI with PyMuPDF.
 
 ## API
 
@@ -73,6 +73,13 @@ All via environment (`.env`):
 | `RESULT_TTL_SECONDS` | `3600` | How long results stay queryable |
 | `UPLOAD_RATE_PER_MIN` | `10` | Per-IP upload throttle |
 | `WORKER_CONCURRENCY` | `4` | Celery prefork pool size |
+| `WEB_CONCURRENCY` | `2` | gunicorn workers (image default CMD) |
+| `SECURE_SSL_REDIRECT` | `false` | Enable behind TLS (production) |
+| `SECURE_HSTS_SECONDS` | `0` | Enable (e.g. `31536000`) in production |
+
+## Deployment
+
+[DEPLOYMENT.md](DEPLOYMENT.md) walks through going live on Railway: managed Postgres + Redis plus three services (web/worker/beat) from this repo's Dockerfile, wired by the `railway.*.json` config files.
 
 ## Development
 

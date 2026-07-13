@@ -1,7 +1,5 @@
 import uuid
-from pathlib import Path
 
-from django.conf import settings
 from django.db import models
 
 
@@ -25,11 +23,10 @@ class Job(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     completed_at = models.DateTimeField(null=True, blank=True)
     expires_at = models.DateTimeField(db_index=True)
-
-    @property
-    def upload_path(self) -> Path:
-        # Deterministic server-side name; the client filename never touches disk.
-        return Path(settings.UPLOAD_DIR) / f"{self.id}.upload"
+    # The raw upload, held only between enqueue and decode: the worker clears
+    # it the moment processing finishes (success or failure). Stored in the DB
+    # so web and worker need no shared filesystem (required for Railway).
+    upload_data = models.BinaryField(null=True, blank=True, editable=False)
 
     def __str__(self):
         return f"{self.id} ({self.status})"
