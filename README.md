@@ -19,22 +19,24 @@ open http://localhost:8080
 ## Architecture
 
 ```
-┌─────────────┐     1. POST /api/jobs (file)      ┌──────────────────┐
-│   Browser    │ ───────────────────────────────▶ │  Django + DRF     │
-│ (mobile-first│                                    │  (gunicorn)       │
-│  retro UI)   │ ◀─────────────────────────────── │                   │
-└─────────────┘   2. 202 {job_id, poll_url}         └────────┬──────────┘
-      │                                                       │ 3. validate,
-      │ 4. GET /api/jobs/{id}  (poll with backoff)             │    store file,
-      ▼                                                       ▼    enqueue
-┌─────────────┐                                     ┌──────────────────┐
-│  Redis       │◀──── broker · cache · counters ───│  Celery workers   │
-└─────────────┘                                     │  pdf→img→QR scan  │
-      ▲                                             └────────┬──────────┘
-      │ periodic flush of counters                            │ 5. write result,
-      └────────────────────────────────────────────▶┌────────▼──────────┐
-                                                       │   Postgres 16    │
-                                                       └──────────────────┘
+┌──────────────┐    1. POST /api/jobs (file)   ┌──────────────────┐
+│   Browser    │ ────────────────────────────▶ │   Django + DRF   │
+│ (mobile-first│ ◀──────────────────────────── │    (gunicorn)    │
+│   retro UI)  │    2. 202 {job_id, poll_url}  └────────┬─────────┘
+└──────────────┘    4. GET /api/jobs/{id}               │ 3. validate,
+                       (poll with backoff)              │    store file,
+                                                        │    enqueue
+┌──────────────┐                               ┌────────▼─────────┐
+│    Redis     │ ◀─ broker · cache · counters ─│  Celery workers  │
+└──────┬───────┘                               │ pdf→img→QR scan  │
+       │                                       └────────┬─────────┘
+       │ periodic flush of counters                     │ 5. write result,
+       │                                                │    delete upload
+       └───────────────────┬────────────────────────────┘
+                           ▼
+                  ┌──────────────┐
+                  │ Postgres 16  │
+                  └──────────────┘
 ```
 
 Locally, nginx fronts everything (static files + upload body-size limit at the edge); in production on Railway the platform proxy terminates TLS, WhiteNoise serves static files, and an app middleware enforces the body cap — see [DEPLOYMENT.md](DEPLOYMENT.md). Uploaded bytes are held in Postgres only between enqueue and decode (no shared filesystem needed) and cleared the moment processing ends. Decoding is two-stage for reliability — [pyzbar](https://github.com/NaturalHistoryMuseum/pyzbar) first (fast, multi-code), OpenCV's `QRCodeDetector` as fallback on pages where zbar finds nothing (catches low-contrast/skewed codes). PDFs are rasterized at ~200 DPI with PyMuPDF.
