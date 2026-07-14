@@ -59,6 +59,7 @@ def _fail(job: Job, code: str) -> None:
     fmt = {"mb": settings.MAX_UPLOAD_MB, "pages": settings.MAX_PDF_PAGES}
     Job.objects.filter(pk=job.pk).update(
         status=Job.Status.ERROR,
+        error_code=code,
         error_message=message_for(code, **fmt),
         completed_at=timezone.now(),
     )
@@ -76,7 +77,8 @@ def flush_stats():
 def purge_expired():
     deleted, _ = Job.objects.filter(expires_at__lt=timezone.now()).delete()
     # Keep DailyStat rows forever (aggregates only, no content) but purge jobs:
-    # Pix payloads carry the payee's tax ID and amount and must not outlive the TTL.
+    # QR payloads can carry sensitive data (payment codes, credentials) and
+    # must not outlive the TTL.
     if deleted:
         logger.info("purge_expired: removed %d expired rows", deleted)
     return deleted

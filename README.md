@@ -1,8 +1,8 @@
-# qrme — o código Pix do seu boleto
+# qrme — file in, code out
 
-Upload a bill (PDF or photo), get back the copy-pasteable **Pix "copia e cola"** code. No signup, no camera gymnastics, and the file is deleted from the server right after decoding.
+Upload a PDF or photo, get back the decoded content of every QR code in it, ready to copy. No signup, no camera gymnastics, and the file is deleted from the server right after decoding.
 
-**Why this exists:** when the boleto arrives as a PDF *on your phone*, you can't point your phone's camera at its own screen to scan the Pix QR code. qrme decodes it server-side and hands you the string to paste straight into your bank app.
+**Why this exists:** when a QR code arrives inside a PDF or screenshot *on your phone*, you can't point the phone's camera at its own screen to scan it. qrme decodes it server-side and hands you the payload as text.
 
 ## Quickstart
 
@@ -39,7 +39,7 @@ open http://localhost:8080
                   └──────────────┘
 ```
 
-Locally, nginx fronts everything (static files + upload body-size limit at the edge); in production on Railway the platform proxy terminates TLS, WhiteNoise serves static files, and an app middleware enforces the body cap — see [DEPLOYMENT.md](DEPLOYMENT.md). Uploaded bytes are held in Postgres only between enqueue and decode (no shared filesystem needed) and cleared the moment processing ends. Decoding is two-stage for reliability — [pyzbar](https://github.com/NaturalHistoryMuseum/pyzbar) first (fast, multi-code), OpenCV's `QRCodeDetector` as fallback on pages where zbar finds nothing (catches low-contrast/skewed codes). PDFs are rasterized at ~200 DPI with PyMuPDF.
+Locally, nginx fronts everything (static files + upload body-size limit at the edge); in production the platform proxy terminates TLS, WhiteNoise serves static files, and an app middleware enforces the body cap. Uploaded bytes are held in Postgres only between enqueue and decode (no shared filesystem needed) and cleared the moment processing ends. Decoding is two-stage for reliability — [pyzbar](https://github.com/NaturalHistoryMuseum/pyzbar) first (fast, multi-code), OpenCV's `QRCodeDetector` as fallback on pages where zbar finds nothing (catches low-contrast/skewed codes). PDFs are rasterized at ~200 DPI with PyMuPDF.
 
 ## API
 
@@ -55,7 +55,7 @@ Locally, nginx fronts everything (static files + upload body-size limit at the e
 // GET /api/jobs/{id}/ when done
 {
   "status": "done",
-  "results": [{ "page": 1, "payload": "00020126580014br.gov.bcb.pix..." }]
+  "results": [{ "page": 1, "payload": "https://example.com/t/9f2c…" }]
 }
 ```
 
@@ -96,15 +96,15 @@ make flower  # celery monitoring UI on :5555
 make clean   # stop and wipe volumes
 ```
 
-Tests generate all QR/PDF fixtures synthetically (no real bank data in the repo) and cover the decode pipeline, upload validation edge cases, task behavior, and a security regression suite asserting error responses never leak paths or stack traces.
+Tests generate all QR/PDF fixtures synthetically (no real-world data in the repo) and cover the decode pipeline, upload validation edge cases, task behavior, and a security regression suite asserting error responses never leak paths or stack traces.
 
 ## Security & privacy notes
 
 - Files are validated by **content sniffing** (magic bytes), never by extension; encrypted PDFs, page-count bombs, and decompression-bomb images are rejected before decoding.
 - Decoding runs in Celery workers, not the web process — a hostile file can at worst crash a worker, which is restarted.
-- The uploaded file is **deleted immediately** after processing (success or failure). Decoded payloads (which contain the payee's tax ID and amount) are purged hourly after `RESULT_TTL_SECONDS`.
+- The uploaded file is **deleted immediately** after processing (success or failure). Decoded payloads (which can carry sensitive data — payment codes, tickets, credentials) are purged hourly after `RESULT_TTL_SECONDS`.
 - Only aggregate daily counters are kept long-term. Presence uses a random in-memory session ID — no cookies, no persistent identifiers.
-- Error responses come from a fixed vocabulary of friendly pt-BR strings; exception detail goes to server logs only.
+- Error responses come from a fixed vocabulary of friendly strings (pt-BR at the API; the UI localizes by error code); exception detail goes to server logs only.
 
 ## Contributing
 
@@ -117,6 +117,6 @@ PRs welcome. Style is enforced by ruff (`make lint`); please add tests for behav
 ## Roadmap
 
 - WebSocket/SSE status push (replace polling)
-- Batch upload (multiple boletos at once)
+- Batch upload (multiple files at once)
 - Browser extension
 - Prebuilt Docker image on Docker Hub

@@ -8,42 +8,64 @@
   const resultsEl = document.getElementById("results");
   const readout = document.getElementById("stats-readout");
 
-  const MAX_MB = 15;
+  // Server-rendered strings for the chosen language (see jobs/i18n.py).
+  const I18N = JSON.parse(document.getElementById("i18n").textContent);
+
   const ACCEPTED = ["application/pdf", "image/jpeg", "image/png"];
   const POLL_DELAYS = [1000, 1500, 2000, 3000];
   const MAX_POLLS = 30;
   const STATS_INTERVAL_MS = 15000;
 
-  const fmt = new Intl.NumberFormat("pt-BR");
+  const fmt = new Intl.NumberFormat(I18N.locale);
   const sessionId = crypto.randomUUID(); // in-memory only; resets each visit
   let busy = false;
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+  // {mb}/{pages} resolve from the server-provided limits, anything else from params.
+  const fill = (tpl, params = {}) =>
+    tpl.replace(/\{(\w+)\}/g, (match, key) => params[key] ?? I18N.limits[key] ?? match);
+  const t = (key, params) => fill(I18N[key], params);
+  // API errors carry a machine-readable code; translate when we know it,
+  // otherwise fall back to the server's message (pt-BR, the API's language).
+  const apiMessage = (body, fallbackKey) => {
+    const known = I18N.errors[body.error];
+    return known ? fill(known) : body.message || t(fallbackKey);
+  };
+
+  // ---------- language toggle ----------
+
+  for (const button of document.querySelectorAll(".lang-btn:not(.active)")) {
+    button.addEventListener("click", () => {
+      document.cookie = `lang=${button.dataset.lang}; max-age=31536000; path=/; SameSite=Lax`;
+      location.reload();
+    });
+  }
+
   // ---------- upload flow ----------
 
   async function handleFile(file) {
     if (busy || !file) return;
-    if (file.size > MAX_MB * 1024 * 1024) {
-      showError(`Arquivo muito grande (máx. ${MAX_MB} MB).`);
+    if (file.size > I18N.limits.mb * 1024 * 1024) {
+      showError(fill(I18N.errors.file_too_large));
       return;
     }
     if (file.type && !ACCEPTED.includes(file.type)) {
-      showError("Envie um PDF, JPG ou PNG.");
+      showError(fill(I18N.errors.unsupported_file_type));
       return;
     }
 
     busy = true;
     setScanning(true);
     clearResults();
-    showStatus(`escaneando ${file.name}…`);
+    showStatus(t("scanning", { name: file.name }));
 
     try {
       const form = new FormData();
       form.append("file", file);
       const res = await fetch("/api/jobs/", { method: "POST", body: form });
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.message || "Falha no envio. Tente novamente.");
+      if (!res.ok) throw new Error(apiMessage(body, "upload_failed"));
       await poll(body.job_id);
     } catch (err) {
       showError(err.message);
@@ -59,16 +81,16 @@
       await sleep(POLL_DELAYS[Math.min(attempt, POLL_DELAYS.length - 1)]);
       const res = await fetch(`/api/jobs/${jobId}/`);
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.message || "Não encontramos esse trabalho.");
+      if (!res.ok) throw new Error(apiMessage(body, "job_missing"));
       if (body.status === "done") {
         showResults(body.results);
         return;
       }
       if (body.status === "error") {
-        throw new Error(body.message || "Não foi possível processar o arquivo.");
+        throw new Error(apiMessage(body, "job_failed"));
       }
     }
-    throw new Error("Ainda processando… aguarde alguns segundos e recarregue a página.");
+    throw new Error(t("still_processing"));
   }
 
   // ---------- rendering ----------
@@ -94,8 +116,8 @@
   }
 
   function showResults(results) {
-    const label = results.length === 1 ? "1 código encontrado" : `${results.length} códigos encontrados`;
-    showStatus(`${label} — toque em copiar e cole no app do seu banco.`);
+    const label = results.length === 1 ? t("found_one") : t("found_many", { n: results.length });
+    showStatus(`${label}${t("copy_hint")}`);
     resultsEl.textContent = "";
 
     for (const item of results) {
@@ -106,12 +128,12 @@
       head.className = "result-head";
 
       const pageLabel = document.createElement("span");
-      pageLabel.textContent = `página ${item.page}`;
+      pageLabel.textContent = t("page", { n: item.page });
 
       const button = document.createElement("button");
       button.type = "button";
       button.className = "copy-btn";
-      button.textContent = "copiar";
+      button.textContent = t("copy");
       button.addEventListener("click", () => copyPayload(button, item.payload));
 
       head.append(pageLabel, button);
@@ -127,7 +149,7 @@
     const again = document.createElement("button");
     again.type = "button";
     again.className = "again-btn";
-    again.textContent = "escanear outro arquivo";
+    again.textContent = t("again");
     again.addEventListener("click", () => {
       clearResults();
       statusEl.hidden = true;
@@ -154,10 +176,10 @@
       copied = document.execCommand("copy");
       textarea.remove();
     }
-    button.textContent = copied ? "copiado ✓" : "erro :(";
+    button.textContent = copied ? t("copied") : t("copy_failed");
     button.classList.toggle("copied", copied);
     setTimeout(() => {
-      button.textContent = "copiar";
+      button.textContent = t("copy");
       button.classList.remove("copied");
     }, 2000);
   }
@@ -207,14 +229,14 @@
       const res = await fetch("/api/stats/");
       if (!res.ok) throw new Error();
       const s = await res.json();
-      const people = s.online_now === 1 ? "pessoa on-line agora" : "pessoas on-line agora";
+      const people = s.online_now === 1 ? t("one_online") : t("many_online");
       const bar = "▓".repeat(Math.max(1, Math.min(s.online_now, 12)));
       readout.textContent =
-        `> ${fmt.format(s.files_processed)} boletos lidos\n` +
-        `> ${fmt.format(s.qr_codes_found)} qr codes decodificados\n` +
+        `> ${fmt.format(s.files_processed)} ${t("stats_files")}\n` +
+        `> ${fmt.format(s.qr_codes_found)} ${t("stats_qr")}\n` +
         `> ${bar} ${fmt.format(s.online_now)} ${people}`;
     } catch {
-      readout.textContent = "> contadores indisponíveis no momento";
+      readout.textContent = t("stats_offline");
     }
   }
 

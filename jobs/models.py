@@ -16,6 +16,8 @@ class Job(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    # Machine-readable key from jobs.errors.MESSAGES; lets clients localize.
+    error_code = models.CharField(max_length=40, null=True, blank=True)
     error_message = models.TextField(null=True, blank=True)
     original_name = models.CharField(max_length=255)
     file_type = models.CharField(max_length=5, choices=FileType.choices)
