@@ -1,10 +1,10 @@
 {% load static %}<!doctype html>
-<html lang="pt-BR">
+<html lang="{{ t.lang }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>qrme — código Pix do seu boleto</title>
-  <meta name="description" content="Envie um boleto em PDF ou imagem e receba o código Pix copia-e-cola. Sem cadastro, o arquivo é apagado após a leitura.">
+  <title>{{ t.title }}</title>
+  <meta name="description" content="{{ t.description }}">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23060806'/%3E%3Cpath fill='%2339ff7a' d='M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h2v2H9zM12 9h2v2h-2zM9 12h2v2H9zM12 12h2v2h-2z'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="{% static 'css/main.css' %}">
 </head>
@@ -12,22 +12,27 @@
   <div class="crt-overlay" aria-hidden="true"></div>
   <main class="shell">
     <header class="masthead">
+      <nav class="lang-toggle" aria-label="Idioma / Language">
+        <button type="button" class="lang-btn{% if lang == 'pt' %} active{% endif %}"
+                data-lang="pt" lang="pt-BR"{% if lang == 'pt' %} aria-current="true"{% endif %}>pt</button><span aria-hidden="true">·</span><button type="button" class="lang-btn{% if lang == 'en' %} active{% endif %}"
+                data-lang="en" lang="en"{% if lang == 'en' %} aria-current="true"{% endif %}>en</button>
+      </nav>
       <h1 class="logo">qr<span class="accent">//</span>me</h1>
-      <p class="tagline">&gt; cole o boleto, copie o código pix<span class="cursor" aria-hidden="true"></span></p>
+      <p class="tagline">{{ t.tagline }}<span class="cursor" aria-hidden="true"></span></p>
     </header>
 
     <section class="workbench">
       <div id="dropzone" class="dropzone" tabindex="0" role="button"
-           aria-label="Enviar boleto em PDF ou imagem">
+           aria-label="{{ t.dz_aria }}">
         <span class="corner tl" aria-hidden="true"></span>
         <span class="corner tr" aria-hidden="true"></span>
         <span class="corner bl" aria-hidden="true"></span>
         <span class="corner br" aria-hidden="true"></span>
         <div class="dz-body">
           <div class="dz-glyph" aria-hidden="true">▦</div>
-          <p class="dz-title">arraste o boleto aqui</p>
-          <p class="dz-alt">ou <label class="dz-browse" for="file-input">escolha um arquivo</label></p>
-          <p class="dz-hint">pdf · jpg · png — máx. 15&nbsp;mb</p>
+          <p class="dz-title">{{ t.dz_title }}</p>
+          <p class="dz-alt">{{ t.dz_or }} <label class="dz-browse" for="file-input">{{ t.dz_browse }}</label></p>
+          <p class="dz-hint">{{ t.dz_hint }}</p>
         </div>
         <div class="scanline" hidden></div>
         <input type="file" id="file-input" accept="application/pdf,image/jpeg,image/png" hidden>
@@ -40,11 +45,12 @@
     </section>
 
     <footer class="readout">
-      <pre id="stats-readout" aria-live="polite">&gt; conectando…</pre>
-      <p class="fineprint">seu arquivo é apagado do servidor logo após a leitura ·
-        <a href="https://github.com/lggurgel/qrme" rel="noopener">código aberto</a></p>
+      <pre id="stats-readout" aria-live="polite">{{ t.connecting }}</pre>
+      <p class="fineprint">{{ t.fineprint }}
+        <a href="https://github.com/lggurgel/qrme" rel="noopener">{{ t.source }}</a></p>
     </footer>
   </main>
+  {{ js|json_script:"i18n" }}
   <script src="{% static 'js/app.js' %}" defer></script>
 </body>
 </html>

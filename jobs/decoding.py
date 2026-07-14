@@ -3,8 +3,8 @@
 Two-stage detection (spec §5): pyzbar first — fast, handles multiple codes
 per image; OpenCV's QRCodeDetector as fallback on pages where zbar found
 nothing, since its different algorithm catches low-contrast or skewed codes
-zbar sometimes misses. Restricted to QR symbols so boleto ITF barcodes are
-ignored.
+zbar sometimes misses. Restricted to QR symbols so 1-D barcodes (ITF, EAN…)
+are ignored.
 """
 
 from collections.abc import Iterator

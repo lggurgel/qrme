@@ -4,6 +4,7 @@ from pathlib import Path
 from django.conf import settings
 from django.db import connections
 from django.http import JsonResponse
+from django.shortcuts import render
 from django.utils import timezone
 from django.views.decorators.http import require_GET
 from rest_framework import status
@@ -12,10 +13,26 @@ from rest_framework.views import APIView
 
 from . import stats
 from .errors import ApiError
+from .i18n import COPY
 from .models import Job
 from .tasks import process_upload
 from .throttles import UploadRateThrottle
 from .validation import validate_bytes
+
+
+def index(request):
+    # Saved choice wins; otherwise the browser's preferred language decides
+    # (pt-anything → pt-BR, the rest of the world → en).
+    lang = request.COOKIES.get("lang")
+    if lang not in COPY:
+        accept = request.headers.get("Accept-Language", "")
+        lang = "pt" if accept.strip().lower().startswith("pt") else "en"
+    t = COPY[lang]
+    js = {
+        **t["js"],
+        "limits": {"mb": settings.MAX_UPLOAD_MB, "pages": settings.MAX_PDF_PAGES},
+    }
+    return render(request, "index.html", {"lang": lang, "t": t, "js": js})
 
 
 class JobCreateView(APIView):
@@ -59,7 +76,9 @@ class JobDetailView(APIView):
                 }
             )
         if job.status == Job.Status.ERROR:
-            return Response({"status": job.status, "message": job.error_message})
+            return Response(
+                {"status": job.status, "error": job.error_code, "message": job.error_message}
+            )
         return Response({"status": job.status})
 
 

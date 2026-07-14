@@ -66,6 +66,54 @@ body {
 
 /* ---------- masthead ---------- */
 
+.masthead {
+  position: relative;
+}
+
+.lang-toggle {
+  position: absolute;
+  top: 4px;
+  right: 0;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--line);
+  user-select: none;
+}
+
+.lang-btn {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: inherit;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  padding: 4px 1px;
+  cursor: pointer;
+}
+
+/* brackets reserve their space on both buttons so toggling never shifts layout */
+.lang-btn::before { content: "["; visibility: hidden; }
+.lang-btn::after { content: "]"; visibility: hidden; }
+
+.lang-btn.active {
+  color: var(--green);
+  cursor: default;
+  text-shadow: 0 0 8px rgba(57, 255, 122, 0.35);
+}
+
+.lang-btn.active::before,
+.lang-btn.active::after {
+  visibility: visible;
+  color: var(--green-dim);
+  text-shadow: none;
+}
+
+.lang-btn:hover:not(.active),
+.lang-btn:focus-visible {
+  color: var(--text);
+  outline: none;
+}
+
 .masthead .logo {
   font-size: 28px;
   font-weight: 600;
