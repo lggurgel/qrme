@@ -44,6 +44,25 @@
 
   // ---------- upload flow ----------
 
+  // Shared scanning lifecycle for both entry points: local uploads and jobs
+  // already created by the share-target endpoint.
+  async function trackJob(startJob, statusText) {
+    busy = true;
+    setScanning(true);
+    clearResults();
+    showStatus(statusText);
+
+    try {
+      await poll(await startJob());
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      busy = false;
+      setScanning(false);
+      input.value = "";
+    }
+  }
+
   async function handleFile(file) {
     if (busy || !file) return;
     if (file.size > I18N.limits.mb * 1024 * 1024) {
@@ -55,25 +74,14 @@
       return;
     }
 
-    busy = true;
-    setScanning(true);
-    clearResults();
-    showStatus(t("scanning", { name: file.name }));
-
-    try {
+    await trackJob(async () => {
       const form = new FormData();
       form.append("file", file);
       const res = await fetch("/api/jobs/", { method: "POST", body: form });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(apiMessage(body, "upload_failed"));
-      await poll(body.job_id);
-    } catch (err) {
-      showError(err.message);
-    } finally {
-      busy = false;
-      setScanning(false);
-      input.value = "";
-    }
+      return body.job_id;
+    }, t("scanning", { name: file.name }));
   }
 
   async function poll(jobId) {
@@ -216,6 +224,33 @@
     handleFile(event.dataTransfer.files[0]);
   });
 
+  // Paste a screenshot (or copied file) anywhere on the page.
+  document.addEventListener("paste", (event) => {
+    const file = event.clipboardData && event.clipboardData.files[0];
+    if (file) {
+      event.preventDefault();
+      handleFile(file);
+    }
+  });
+
+  // ---------- share-target hand-off ----------
+
+  // /share redirects here with ?job=<id> (created, poll it) or
+  // ?share_error=<code> (rejected, localize it). Clean the URL either way.
+  {
+    const params = new URLSearchParams(location.search);
+    const sharedJob = params.get("job");
+    const shareError = params.get("share_error");
+    if (sharedJob || shareError) {
+      history.replaceState(null, "", "/");
+      if (sharedJob) {
+        trackJob(() => sharedJob, t("scanning_shared"));
+      } else {
+        showError(apiMessage({ error: shareError }, "job_failed"));
+      }
+    }
+  }
+
   // ---------- live stats + presence ----------
 
   async function statsTick() {
@@ -242,4 +277,10 @@
 
   statsTick();
   setInterval(statsTick, STATS_INTERVAL_MS);
+
+  // ---------- PWA ----------
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }
 })();
