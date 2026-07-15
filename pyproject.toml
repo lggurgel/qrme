@@ -1,7 +1,7 @@
 [project]
 name = "qrme"
 version = "0.1.0"
-description = "Pix QR extractor — upload a boleto PDF/image, get the copy-pasteable Pix code back"
+description = "Read QR codes from PDFs and images — file in, code out"
 requires-python = ">=3.12"
 license = "MIT"
 dependencies = [

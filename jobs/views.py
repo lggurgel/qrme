@@ -3,11 +3,12 @@ from pathlib import Path
 
 from django.conf import settings
 from django.db import connections
-from django.http import JsonResponse
+from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
 from django.views.decorators.http import require_GET
 from rest_framework import status
+from rest_framework.exceptions import Throttled
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -35,29 +36,63 @@ def index(request):
     return render(request, "index.html", {"lang": lang, "t": t, "js": js})
 
 
+def _create_job(upload) -> Job:
+    if upload is None:
+        raise ApiError("missing_file")
+    if upload.size > settings.MAX_UPLOAD_MB * 1024 * 1024:
+        raise ApiError("file_too_large", mb=settings.MAX_UPLOAD_MB)
+    data = upload.read()
+    file_type, page_count = validate_bytes(data)
+    job = Job.objects.create(
+        original_name=Path(upload.name or "arquivo").name[:255],
+        file_type=file_type,
+        page_count=page_count,
+        expires_at=timezone.now() + timedelta(seconds=settings.RESULT_TTL_SECONDS),
+        upload_data=data,
+    )
+    process_upload.delay(str(job.id))
+    return job
+
+
+def _see_other(url: str) -> HttpResponseRedirect:
+    response = HttpResponseRedirect(url)
+    response.status_code = 303  # POST → GET
+    return response
+
+
 class JobCreateView(APIView):
     throttle_classes = [UploadRateThrottle]
 
     def post(self, request):
-        upload = request.FILES.get("file")
-        if upload is None:
-            raise ApiError("missing_file")
-        if upload.size > settings.MAX_UPLOAD_MB * 1024 * 1024:
-            raise ApiError("file_too_large", mb=settings.MAX_UPLOAD_MB)
-        data = upload.read()
-        file_type, page_count = validate_bytes(data)
-        job = Job.objects.create(
-            original_name=Path(upload.name or "arquivo").name[:255],
-            file_type=file_type,
-            page_count=page_count,
-            expires_at=timezone.now() + timedelta(seconds=settings.RESULT_TTL_SECONDS),
-            upload_data=data,
-        )
-        process_upload.delay(str(job.id))
+        job = _create_job(request.FILES.get("file"))
         return Response(
             {"job_id": str(job.id), "status": job.status, "poll_url": f"/api/jobs/{job.id}/"},
             status=status.HTTP_202_ACCEPTED,
         )
+
+
+class ShareView(APIView):
+    """Web Share Target endpoint (root_static/manifest.webmanifest).
+
+    The OS posts the shared file here as a plain form submission with the page
+    as the response context, so outcomes are redirects the frontend understands
+    (`/?job=<id>` to resume polling, `/?share_error=<code>` to localize), never
+    JSON.
+    """
+
+    throttle_classes = [UploadRateThrottle]
+
+    def post(self, request):
+        try:
+            job = _create_job(request.FILES.get("file"))
+        except ApiError as exc:
+            return _see_other(f"/?share_error={exc.code}")
+        return _see_other(f"/?job={job.id}")
+
+    def handle_exception(self, exc):
+        if isinstance(exc, Throttled):
+            return _see_other("/?share_error=rate_limited")
+        return super().handle_exception(exc)
 
 
 class JobDetailView(APIView):

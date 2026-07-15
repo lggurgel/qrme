@@ -6,6 +6,7 @@ handler500 = "jobs.errors.server_error"
 
 urlpatterns = [
     path("", views.index, name="index"),
+    path("share", views.ShareView.as_view(), name="share"),
     path("healthz", views.healthz, name="healthz"),
     path("api/jobs/", views.JobCreateView.as_view(), name="job-create"),
     path("api/jobs/<uuid:pk>/", views.JobDetailView.as_view(), name="job-detail"),

@@ -6,6 +6,9 @@
   <title>{{ t.title }}</title>
   <meta name="description" content="{{ t.description }}">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23060806'/%3E%3Cpath fill='%2339ff7a' d='M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h2v2H9zM12 9h2v2h-2zM9 12h2v2H9zM12 12h2v2h-2z'/%3E%3C/svg%3E">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#060806">
+  <link rel="apple-touch-icon" href="{% static 'icons/icon-192.png' %}">
   <link rel="stylesheet" href="{% static 'css/main.css' %}">
 </head>
 <body>
@@ -33,6 +36,7 @@
           <p class="dz-title">{{ t.dz_title }}</p>
           <p class="dz-alt">{{ t.dz_or }} <label class="dz-browse" for="file-input">{{ t.dz_browse }}</label></p>
           <p class="dz-hint">{{ t.dz_hint }}</p>
+          <p class="dz-hint dz-paste">{{ t.dz_paste }}</p>
         </div>
         <div class="scanline" hidden></div>
         <input type="file" id="file-input" accept="application/pdf,image/jpeg,image/png" hidden>

@@ -223,6 +223,17 @@ body {
   letter-spacing: 0.08em;
 }
 
+.dz-paste {
+  margin-top: 2px;
+}
+
+/* no keyboard, no paste hint */
+@media (hover: none) {
+  .dz-paste {
+    display: none;
+  }
+}
+
 .scanline {
   position: absolute;
   left: 0;

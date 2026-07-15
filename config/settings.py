@@ -72,6 +72,10 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
+# Served at the URL root: the service worker must live at / to get root scope,
+# and the manifest sits next to it.
+WHITENOISE_ROOT = BASE_DIR / "root_static"
+WHITENOISE_MIMETYPES = {".webmanifest": "application/manifest+json"}
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     # Compressed but manifest-less: no collectstatic dependency in dev/tests.

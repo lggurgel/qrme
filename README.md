@@ -4,6 +4,8 @@ Upload a PDF or photo, get back the decoded content of every QR code in it, read
 
 **Why this exists:** when a QR code arrives inside a PDF or screenshot *on your phone*, you can't point the phone's camera at its own screen to scan it. qrme decodes it server-side and hands you the payload as text.
 
+**Use it like an app:** qrme is a PWA — install it from the browser and, on Android, it registers in the system share sheet, so a PDF received in a messenger goes *Share → qrme → decoded*. On desktop you can paste a screenshot straight onto the page (Ctrl+V).
+
 ## Quickstart
 
 Requirements: Docker + Docker Compose.
@@ -49,6 +51,7 @@ Locally, nginx fronts everything (static files + upload body-size limit at the e
 | `GET` | `/api/jobs/{id}/` | Poll status: `pending` / `processing` / `done` / `error` |
 | `GET` | `/api/stats/` | Public counters: files processed, QR codes found, people online |
 | `POST` | `/api/presence/` | Anonymous presence heartbeat (`{"session_id": "<random>"}`) |
+| `POST` | `/share` | Web Share Target (browser form POST); redirects to `/?job=…` or `/?share_error=<code>` |
 | `GET` | `/healthz` | Liveness check (DB + Redis) |
 
 ```jsonc
