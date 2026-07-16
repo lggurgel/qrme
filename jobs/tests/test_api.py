@@ -73,20 +73,25 @@ def test_upload_and_poll_happy_path(client, single_qr_png):
     # Celery runs eagerly in tests, so the job is already finished.
     poll = client.get(body["poll_url"])
     assert poll.status_code == 200
-    assert poll.json() == {
-        "status": "done",
-        "results": [{"page": 1, "payload": PIX_PAYLOAD}],
-    }
+    result = poll.json()
+    assert result["status"] == "done"
+    (entry,) = result["results"]
+    assert entry["page"] == 1
+    assert entry["payload"] == PIX_PAYLOAD
+    assert entry["kind"] == "pix"
+    assert entry["fields"]["payee"] == "Fulano de Tal"
+    assert entry["fields"]["amount"] == "10.00"
 
 
 def test_multi_page_results(client, multi_qr_pdf):
     body = upload(client, multi_qr_pdf).json()
     poll = client.get(body["poll_url"]).json()
     assert poll["status"] == "done"
-    assert poll["results"] == [
-        {"page": 1, "payload": PIX_PAYLOAD},
-        {"page": 2, "payload": PIX_PAYLOAD_2},
+    assert [(r["page"], r["payload"]) for r in poll["results"]] == [
+        (1, PIX_PAYLOAD),
+        (2, PIX_PAYLOAD_2),
     ]
+    assert all(r["kind"] == "pix" for r in poll["results"])
 
 
 def test_no_qr_yields_user_safe_error(client, no_qr_pdf):

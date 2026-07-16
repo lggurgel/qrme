@@ -13,7 +13,7 @@ PIX_PAYLOAD = (
 )
 PIX_PAYLOAD_2 = (
     "00020126580014br.gov.bcb.pix0136aaaa1111-bb22-cc33-dd44-eeee55556666"
-    "520400005303986540523.455802BR5911Loja do Ze6009SAO PAULO62070503***6304ABCD"
+    "520400005303986540523.455802BR5910Loja do Ze6009SAO PAULO62070503***6304ABCD"
 )
 
 
@@ -55,6 +55,13 @@ def blank_pdf(pages: int = 1) -> bytes:
 @pytest.fixture
 def single_qr_png() -> bytes:
     return image_bytes(qr_image(PIX_PAYLOAD))
+
+
+@pytest.fixture
+def binary_qr_png() -> bytes:
+    """QR with a binary payload containing NUL bytes, like a CNH-e's signed blob."""
+    img = qrcode.make(b"CNH\x00\x01\xff-e\x00dados", box_size=6).convert("L")
+    return image_bytes(img)
 
 
 @pytest.fixture

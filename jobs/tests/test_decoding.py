@@ -19,6 +19,13 @@ def test_low_dpi_still_decodes(low_dpi_png):
     assert extract_payloads(low_dpi_png, "image", 10) == [(1, PIX_PAYLOAD)]
 
 
+def test_binary_payload_nul_is_sanitized(binary_qr_png):
+    [(page, payload)] = extract_payloads(binary_qr_png, "image", 10)
+    assert page == 1
+    assert "\x00" not in payload
+    assert "\ufffd" in payload
+
+
 def test_no_qr_returns_empty(no_qr_pdf):
     assert extract_payloads(no_qr_pdf, "pdf", 10) == []
 

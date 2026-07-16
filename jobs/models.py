@@ -39,6 +39,9 @@ class QRResult(models.Model):
     job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="results")
     page_number = models.IntegerField()
     payload = models.TextField()
+    # Payload classification from jobs.inspect: kind + typed fields for display.
+    kind = models.CharField(max_length=10, default="text")
+    fields = models.JSONField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

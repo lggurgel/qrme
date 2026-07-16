@@ -2,6 +2,8 @@
 
 Upload a PDF or photo, get back the decoded content of every QR code in it, ready to copy. No signup, no camera gymnastics, and the file is deleted from the server right after decoding.
 
+Results aren't just strings: payloads are classified and dissected — Pix codes show payee, amount and a tamper check (CRC); links show the real domain with http/shortener/lookalike warnings; Wi-Fi, contacts, 2FA secrets and more get typed fields.
+
 **Why this exists:** when a QR code arrives inside a PDF or screenshot *on your phone*, you can't point the phone's camera at its own screen to scan it. qrme decodes it server-side and hands you the payload as text.
 
 **Use it like an app:** qrme is a PWA — install it from the browser and, on Android, it registers in the system share sheet, so a PDF received in a messenger goes *Share → qrme → decoded*. On desktop you can paste a screenshot straight onto the page (Ctrl+V).
@@ -58,7 +60,14 @@ Locally, nginx fronts everything (static files + upload body-size limit at the e
 // GET /api/jobs/{id}/ when done
 {
   "status": "done",
-  "results": [{ "page": 1, "payload": "https://example.com/t/9f2c…" }]
+  "results": [
+    {
+      "page": 1,
+      "payload": "https://example.com/t/9f2c…",
+      "kind": "url", // pix · url · wifi · contact · phone · email · geo · otp · text
+      "fields": { "domain": "example.com", "https": true, "shortener": false, "punycode": false }
+    }
+  ]
 }
 ```
 

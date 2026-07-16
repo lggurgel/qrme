@@ -7,6 +7,7 @@ from django.utils import timezone
 from . import stats
 from .decoding import extract_payloads
 from .errors import ApiError, message_for
+from .inspect import inspect
 from .models import Job, QRResult
 from .validation import validate_bytes
 
@@ -31,9 +32,13 @@ def process_upload(job_id: str):
         file_type, page_count = validate_bytes(data)
         found = extract_payloads(data, file_type, settings.MAX_PDF_PAGES)
         if found:
-            QRResult.objects.bulk_create(
-                QRResult(job=job, page_number=page, payload=payload) for page, payload in found
-            )
+            results = []
+            for page, payload in found:
+                kind, fields = inspect(payload)
+                results.append(
+                    QRResult(job=job, page_number=page, payload=payload, kind=kind, fields=fields)
+                )
+            QRResult.objects.bulk_create(results)
             Job.objects.filter(pk=job.pk).update(
                 status=Job.Status.DONE,
                 page_count=page_count,
