@@ -106,7 +106,13 @@ class JobDetailView(APIView):
                 {
                     "status": job.status,
                     "results": [
-                        {"page": r.page_number, "payload": r.payload} for r in job.results.all()
+                        {
+                            "page": r.page_number,
+                            "payload": r.payload,
+                            "kind": r.kind,
+                            "fields": r.fields,
+                        }
+                        for r in job.results.all()
                     ],
                 }
             )

@@ -35,6 +35,18 @@ def test_process_upload_success(single_qr_png):
     assert deltas["qr_codes_found"] == 1
 
 
+def test_process_upload_binary_payload_with_nul(binary_qr_png):
+    # Regression: CNH-e QR codes carry binary blobs whose NUL bytes Postgres
+    # rejects in text columns; they must be sanitized before insert.
+    job = make_job(binary_qr_png)
+    process_upload(str(job.id))
+    job.refresh_from_db()
+    assert job.status == Job.Status.DONE
+    payload = job.results.get().payload
+    assert "\x00" not in payload
+    assert "\ufffd" in payload
+
+
 def test_process_upload_no_qr(no_qr_pdf):
     job = make_job(no_qr_pdf, file_type="pdf")
     process_upload(str(job.id))

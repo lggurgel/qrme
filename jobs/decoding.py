@@ -36,15 +36,22 @@ def load_image(data: bytes) -> Image.Image:
     return ImageOps.exif_transpose(img)
 
 
+def _sanitize(payload: str) -> str:
+    # Binary QR payloads (e.g. CNH-e) can contain NUL, which PostgreSQL rejects
+    # in text and jsonb columns. Map it to the same replacement character that
+    # errors="replace" already produces for invalid UTF-8.
+    return payload.replace("\x00", "\ufffd")
+
+
 def decode_qr_codes(img: Image.Image) -> list[str]:
     results = zbar_decode(img, symbols=[ZBarSymbol.QRCODE])
-    payloads = [r.data.decode("utf-8", errors="replace") for r in results if r.data]
+    payloads = [_sanitize(r.data.decode("utf-8", errors="replace")) for r in results if r.data]
     if payloads:
         return payloads
     array = np.asarray(img.convert("L"))
     ok, decoded, _, _ = cv2.QRCodeDetector().detectAndDecodeMulti(array)
     if ok:
-        return [text for text in decoded if text]
+        return [_sanitize(text) for text in decoded if text]
     return []
 
 

@@ -17,6 +17,7 @@
   const STATS_INTERVAL_MS = 15000;
 
   const fmt = new Intl.NumberFormat(I18N.locale);
+  const brl = new Intl.NumberFormat(I18N.locale, { style: "currency", currency: "BRL" });
   const sessionId = crypto.randomUUID(); // in-memory only; resets each visit
   let busy = false;
 
@@ -135,8 +136,14 @@
       const head = document.createElement("div");
       head.className = "result-head";
 
+      const meta = document.createElement("span");
+      meta.className = "result-meta";
+      const badge = document.createElement("span");
+      badge.className = "kind-badge";
+      badge.textContent = I18N.kinds[item.kind] || item.kind || "";
       const pageLabel = document.createElement("span");
       pageLabel.textContent = t("page", { n: item.page });
+      meta.append(badge, pageLabel);
 
       const button = document.createElement("button");
       button.type = "button";
@@ -144,13 +151,13 @@
       button.textContent = t("copy");
       button.addEventListener("click", () => copyPayload(button, item.payload));
 
-      head.append(pageLabel, button);
+      head.append(meta, button);
 
       const code = document.createElement("code");
       code.className = "payload";
       code.textContent = item.payload;
 
-      article.append(head, code);
+      article.append(head, ...inspectionBlock(item), code);
       resultsEl.append(article);
     }
 
@@ -166,6 +173,52 @@
     resultsEl.append(again);
 
     resultsEl.hidden = false;
+  }
+
+  // Typed fields + safety warnings for one result (jobs/inspect.py contract).
+  // Returns [] for plain text, so the card looks exactly like before.
+  function inspectionBlock(item) {
+    const nodes = [];
+    const fields = item.fields || {};
+
+    const dl = document.createElement("dl");
+    dl.className = "fields";
+    // Iterate the label map, not the fields: jsonb scrambles key order, and
+    // the map's order (payee/amount first) is the display order we want.
+    for (const [key, label] of Object.entries(I18N.field_labels)) {
+      const value = fields[key];
+      if (value === undefined || typeof value === "boolean" || value === "") continue;
+      const dt = document.createElement("dt");
+      dt.textContent = label;
+      const dd = document.createElement("dd");
+      dd.textContent = item.kind === "pix" && key === "amount" ? brl.format(value) : value;
+      if (item.kind === "wifi" && key === "password") {
+        const mini = document.createElement("button");
+        mini.type = "button";
+        mini.className = "copy-btn mini";
+        mini.textContent = t("copy");
+        mini.addEventListener("click", () => copyPayload(mini, value));
+        dd.append(" ", mini);
+      }
+      dl.append(dt, dd);
+    }
+    if (dl.childElementCount > 0) nodes.push(dl);
+
+    const warnings = [];
+    if (item.kind === "pix" && fields.crc_ok === false) warnings.push(t("warn_crc"));
+    if (item.kind === "url") {
+      if (!fields.https) warnings.push(t("warn_http"));
+      if (fields.shortener) warnings.push(t("warn_shortener"));
+      if (fields.punycode) warnings.push(t("warn_punycode"));
+    }
+    if (item.kind === "otp") warnings.push(t("warn_otp"));
+    for (const warning of warnings) {
+      const p = document.createElement("p");
+      p.className = "field-warn";
+      p.textContent = `! ${warning}`;
+      nodes.push(p);
+    }
+    return nodes;
   }
 
   async function copyPayload(button, payload) {
